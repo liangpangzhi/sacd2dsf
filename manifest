@@ -1,0 +1,13 @@
+appname               = sacd2dsf
+version               = 1.0.2
+display_name          = SACD 批量转换
+desc                  = 批量扫描指定目录下的 SACD ISO 镜像并转换为 DSF 分轨文件，支持转换成功后自动删除原 ISO；内置 sacd_extract，无需额外安装任何依赖。
+platform              = x86
+source                = thirdparty
+maintainer            = liangpangzhi
+distributor           = liangpangzhi
+desktop_uidir         = ui
+desktop_applaunchname = sacd2dsf.Application
+checkport             = false
+ctl_stop              = true
+disable_authorization_path = false

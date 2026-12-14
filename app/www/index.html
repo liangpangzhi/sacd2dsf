@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SACD 批量转换</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --bg-soft: #171a21;
+    --bg-card: #1c2028;
+    --bg-elev: #232833;
+    --line: #2b313d;
+    --text: #e6e9ef;
+    --text-dim: #9aa4b2;
+    --text-mute: #6b7686;
+    --accent: #4c8dff;
+    --accent-dim: #35619f;
+    --green: #35c48a;
+    --red: #f2637b;
+    --orange: #f0a63c;
+    --purple: #a77bf3;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  a { color: var(--accent); text-decoration: none; }
+
+  .page {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 20px 22px 48px;
+  }
+
+  header.top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 18px;
+  }
+
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand h1 { font-size: 19px; margin: 0; letter-spacing: 0.4px; font-weight: 600; }
+  .brand .ver { color: var(--text-mute); font-size: 12px; }
+
+  .meta { display: flex; gap: 18px; flex-wrap: wrap; color: var(--text-dim); font-size: 12.5px; }
+  .meta b { color: var(--text); font-weight: 600; }
+  .meta .warn { color: var(--orange); }
+  .meta .ok { color: var(--green); }
+
+  .banner {
+    display: none;
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--accent-dim);
+    background: rgba(76, 141, 255, 0.12);
+    color: #cfe0ff;
+    font-size: 13px;
+  }
+  .banner.show { display: block; }
+  .banner.error {
+    border-color: rgba(242, 99, 123, 0.55);
+    background: rgba(242, 99, 123, 0.12);
+    color: #ffcfd7;
+  }
+  .banner.success {
+    border-color: rgba(53, 196, 138, 0.5);
+    background: rgba(53, 196, 138, 0.12);
+    color: #b8f0d8;
+  }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    margin-bottom: 16px;
+  }
+
+  .card > h2 {
+    font-size: 14px;
+    margin: 0 0 12px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card > h2 .hint { font-weight: 400; color: var(--text-mute); font-size: 12px; }
+
+  .grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 18px;
+  }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+
+  label.field { display: block; }
+  label.field > span.cap {
+    display: block;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  input[type="text"], input[type="number"], textarea {
+    width: 100%;
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+  }
+  input[type="text"]:focus, input[type="number"]:focus, textarea:focus {
+    border-color: var(--accent-dim);
+  }
+  textarea { min-height: 84px; resize: vertical; line-height: 1.6; font-family: ui-monospace, Consolas, monospace; }
+
+  .note { color: var(--text-mute); font-size: 12px; margin-top: 6px; }
+  .note.danger { color: var(--red); }
+
+  .checkline {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 4px;
+  }
+  .checkline input[type="checkbox"] {
+    margin: 3px 0 0;
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    flex: none;
+  }
+  .checkline label { font-size: 13px; color: var(--text); cursor: pointer; }
+  .checkline .sub { display: block; color: var(--text-mute); font-size: 12px; margin-top: 2px; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--bg-elev);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+  }
+  button:hover:not(:disabled) { background: #2b3240; border-color: #39414f; }
+  button:disabled { opacity: 0.42; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #5c98ff; border-color: #5c98ff; }
+  button.danger { color: #ffd3da; border-color: rgba(242, 99, 123, 0.5); background: rgba(242, 99, 123, 0.14); }
+  button.danger:hover:not(:disabled) { background: rgba(242, 99, 123, 0.24); }
+  button.ghost { background: transparent; }
+  button.small { padding: 5px 11px; font-size: 12px; }
+
+  .progress-wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .bar {
+    flex: 1 1 320px;
+    height: 8px;
+    min-width: 200px;
+    background: var(--bg-soft);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+  .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #4c8dff, #35c48a); transition: width 0.4s ease; }
+  .bar-label { font-size: 12.5px; color: var(--text-dim); white-space: nowrap; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .chip {
+    font-size: 12px;
+    color: var(--text-dim);
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 11px;
+  }
+  .chip b { color: var(--text); margin-left: 4px; }
+
+  .table-scroll { max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    position: sticky;
+    top: 0;
+    background: var(--bg-elev);
+    color: var(--text-dim);
+    text-align: left;
+    font-weight: 500;
+    font-size: 12.5px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+    z-index: 1;
+  }
+  tbody td { padding: 7px 10px; border-bottom: 1px solid rgba(43, 49, 61, 0.7); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: rgba(76, 141, 255, 0.05); }
+  td.name { max-width: 420px; word-break: break-all; }
+  td.name .path { display: block; color: var(--text-mute); font-size: 11.5px; word-break: break-all; }
+  td.num { text-align: right; white-space: nowrap; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+  td.msg { color: var(--text-mute); font-size: 12px; max-width: 300px; word-break: break-all; }
+
+  .st {
+    display: inline-block;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    white-space: nowrap;
+    border: 1px solid transparent;
+  }
+  .st-pending { color: #c9d2de; background: rgba(154, 164, 178, 0.16); border-color: rgba(154, 164, 178, 0.32); }
+  .st-running { color: #cfe0ff; background: rgba(76, 141, 255, 0.2); border-color: rgba(76, 141, 255, 0.45); animation: pulse 1.6s ease-in-out infinite; }
+  .st-done { color: #b8f0d8; background: rgba(53, 196, 138, 0.16); border-color: rgba(53, 196, 138, 0.42); }
+  .st-failed { color: #ffcfd7; background: rgba(242, 99, 123, 0.16); border-color: rgba(242, 99, 123, 0.44); }
+  .st-skipped { color: #ffe0b8; background: rgba(240, 166, 60, 0.16); border-color: rgba(240, 166, 60, 0.42); }
+  .st-unsupported { color: #e2d5ff; background: rgba(167, 123, 243, 0.16); border-color: rgba(167, 123, 243, 0.42); }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+  .empty { padding: 26px 12px; text-align: center; color: var(--text-mute); font-size: 13px; }
+
+  .log-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
+  pre.log {
+    margin: 0;
+    padding: 12px;
+    height: 260px;
+    overflow: auto;
+    background: #0c0e12;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: #b7c2d0;
+    font-family: ui-monospace, Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  pre.log .ln-err { color: #ff9fae; }
+  pre.log .ln-ok { color: #7ee2b8; }
+
+  .picker-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .picker-row input[type="text"] { flex: 1 1 auto; font-family: ui-monospace, Consolas, monospace; }
+  .dirline {
+    display: flex; align-items: center; gap: 8px; margin-top: 8px;
+    background: var(--bg-soft); border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 10px; font-size: 12.5px;
+  }
+  .dirline .p { flex: 1 1 auto; word-break: break-all; font-family: ui-monospace, Consolas, monospace; }
+  .dirline.empty-line { color: var(--text-mute); font-family: inherit; }
+  .dirline button { padding: 2px 9px; font-size: 12px; }
+
+  .radio-line { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; font-size: 13px; }
+  .radio-line input[type="radio"] { margin: 3px 0 0; width: 15px; height: 15px; accent-color: var(--accent); flex: none; }
+  .radio-line label { cursor: pointer; }
+  .radio-line .sub { display: block; color: var(--text-mute); font-size: 12px; margin-top: 2px; }
+
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    align-items: center; justify-content: center; padding: 20px;
+    background: rgba(4, 6, 10, 0.74);
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    width: min(780px, 100%); max-height: min(720px, 88vh); display: flex; flex-direction: column;
+    background: var(--bg-card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 18px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .modal-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .modal-bar { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+  .modal-bar input[type="text"] { flex: 1 1 auto; font-family: ui-monospace, Consolas, monospace; }
+  .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .quick button { padding: 4px 10px; font-size: 12px; }
+  .dir-list {
+    margin-top: 10px; flex: 1 1 auto; overflow: auto; min-height: 180px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft);
+  }
+  .dir-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer;
+    border-bottom: 1px solid rgba(43, 49, 61, 0.7); font-size: 13px;
+  }
+  .dir-item:last-child { border-bottom: none; }
+  .dir-item:hover { background: rgba(76, 141, 255, 0.09); }
+  .dir-item .ic { color: var(--orange); flex: none; }
+  .dir-item .nm { flex: 1 1 auto; word-break: break-all; }
+  .dir-empty { padding: 26px 12px; text-align: center; color: var(--text-mute); font-size: 13px; }
+  .modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+
+  footer.foot { color: var(--text-mute); font-size: 12px; text-align: center; margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="top">
+    <div class="brand">
+      <h1>SACD 批量转换</h1>
+      <span class="ver" id="ver">v-</span>
+    </div>
+    <div class="meta">
+      <span>转换工具：<b id="toolState">检测中…</b></span>
+      <span id="toolVer" class="ok"></span>
+      <span>输出磁盘可用：<b id="freeSpace">-</b></span>
+      <span>连接状态：<b id="conn">连接中…</b></span>
+    </div>
+  </header>
+
+  <div class="banner" id="banner"></div>
+
+  <section class="card">
+    <h2>设置 <span class="hint">修改后需点击「保存设置」生效</span></h2>
+    <div class="grid2">
+      <div>
+        <div class="field">
+          <span class="cap">扫描目录（会递归查找 .iso，可添加多个）</span>
+          <div class="toolbar">
+            <button class="small" id="btnAddScan">选择文件夹</button>
+            <span class="note" style="margin:0;">选中的文件夹会加入下方列表</span>
+          </div>
+          <div id="scanDirList"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="field">
+          <span class="cap">转换输出位置</span>
+          <div class="radio-line">
+            <input type="radio" name="outputMode" id="modeSource" value="source">
+            <label for="modeSource">与 ISO 同目录（默认）
+              <span class="sub">在每个 ISO 所在文件夹内生成同名子文件夹，产物为该 ISO 的分轨 DSF。</span>
+            </label>
+          </div>
+          <div class="radio-line">
+            <input type="radio" name="outputMode" id="modeCustom" value="custom">
+            <label for="modeCustom">指定目录（所有 ISO 的产物集中存放）
+              <span class="sub">在该目录下为每个 ISO 生成同名子文件夹。</span>
+            </label>
+          </div>
+          <div class="picker-row">
+            <input type="text" id="outputDir" spellcheck="false" readonly placeholder="选择「指定目录」后点击按钮选择文件夹">
+            <button class="small" id="btnPickOutput" disabled>选择文件夹</button>
+          </div>
+        </div>
+        <label class="field" style="margin-top:12px;">
+          <span class="cap">转换前要求的最小剩余空间（GB）</span>
+          <input type="number" id="minFree" min="0" step="1" value="5">
+          <div class="note">可用空间低于该值时自动暂停转换队列，避免写满磁盘。</div>
+        </label>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:14px;">
+      <div class="checkline">
+        <input type="checkbox" id="deleteSource">
+        <label for="deleteSource">
+          转换成功后删除原 ISO 文件
+          <span class="sub note danger">该操作直接删除源文件、不进回收站，且不可撤销；仅删除转换成功（轨道数与文件大小校验通过）的 ISO。</span>
+        </label>
+      </div>
+      <div class="checkline">
+        <input type="checkbox" id="skipExisting" checked>
+        <label for="skipExisting">
+          跳过输出目录中已存在 DSF 的任务
+          <span class="sub note">关闭后将直接覆盖同名分轨文件。</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="toolbar" style="margin-top:16px;">
+      <button class="primary" id="btnSave">保存设置</button>
+      <span class="note" style="margin:0;">设置保存在应用数据目录的 config.json 中，重启后仍然有效。</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>任务操作</h2>
+    <div class="toolbar">
+      <button id="btnScan">扫描 ISO</button>
+      <button class="primary" id="btnConvert">开始转换</button>
+      <button class="danger" id="btnStop">停止任务</button>
+      <button class="ghost" id="btnReset">重置失败项</button>
+      <button class="ghost danger" id="btnClear">清空列表</button>
+    </div>
+
+    <div class="progress-wrap" style="margin-top:16px;">
+      <div class="bar"><i id="barInner"></i></div>
+      <span class="bar-label" id="barLabel">尚未开始</span>
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section class="card">
+    <h2>任务列表 <span class="hint" id="listHint"></span></h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:38px;">#</th>
+            <th>ISO 文件</th>
+            <th style="width:64px; text-align:right;">轨道</th>
+            <th style="width:92px; text-align:right;">大小</th>
+            <th style="width:88px;">状态</th>
+            <th style="width:132px; text-align:right;">产物</th>
+            <th>说明</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr><td colspan="7" class="empty">暂无任务，请先设置扫描目录并点击「扫描 ISO」</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="log-head">
+      <h2 style="margin:0;">运行日志 <span class="hint">每 2 秒增量拉取，仅显示本次会话</span></h2>
+      <button class="small ghost" id="btnLogClear">清空显示</button>
+    </div>
+    <pre class="log" id="log"></pre>
+  </section>
+
+  <div class="modal-mask" id="dirModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="dirModalTitle">选择文件夹</h3>
+        <button class="small ghost" id="dirModalClose">关闭</button>
+      </div>
+      <div class="modal-bar">
+        <button class="small" id="dirUp">上一级</button>
+        <input type="text" id="dirPath" spellcheck="false" placeholder="/">
+        <button class="small" id="dirGo">转到</button>
+      </div>
+      <div class="quick" id="dirQuick"></div>
+      <div class="dir-list" id="dirList"></div>
+      <div class="modal-foot">
+        <span class="note" style="margin:0;" id="dirHint"></span>
+        <div class="toolbar">
+          <button id="dirCancel">取消</button>
+          <button class="primary" id="dirOk">选择此文件夹</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">sacd2dsf · 内置 sacd_extract · 仅在本机运行，不对外暴露端口</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var POLL_INTERVAL = 2000;
+  var LOG_DOM_LIMIT = 3000;
+
+  // 接口基址：跟随当前页面路径，保证网关前缀变化时仍然可用
+  var API_BASE = location.pathname.charAt(location.pathname.length - 1) === "/"
+    ? location.pathname
+    : location.pathname + "/";
+
+  var state = {
+    items: [],
+    config: null,
+    scanDirs: [],
+    dirPicker: null,
+    quick: [],
+    running: false,
+    phase: "idle",
+    logOffset: 0,
+    cfgLoaded: false,
+    dirty: false,
+    pollTimer: null,
+    bannerTimer: null
+  };
+
+  var STATUS_TEXT = {
+    pending: "待处理",
+    running: "转换中",
+    done: "已完成",
+    failed: "失败",
+    skipped: "已跳过",
+    unsupported: "不支持"
+  };
+
+  var PHASE_TEXT = {
+    idle: "空闲",
+    scanning: "扫描预检中",
+    converting: "转换中"
+  };
+
+  // ---------------- 基础工具 ----------------
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function esc(text) {
+    return String(text == null ? "" : text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function fmtSize(bytes) {
+    var n = Number(bytes) || 0;
+    if (n <= 0) { return "-"; }
+    var units = ["B", "KB", "MB", "GB", "TB"];
+    var idx = 0;
+    while (n >= 1024 && idx < units.length - 1) {
+      n = n / 1024;
+      idx += 1;
+    }
+    return (idx === 0 ? n.toFixed(0) : n.toFixed(n >= 100 ? 0 : 1)) + " " + units[idx];
+  }
+
+  function showBanner(message, kind) {
+    var el = $("banner");
+    el.className = "banner show" + (kind ? " " + kind : "");
+    el.textContent = message;
+    if (state.bannerTimer) {
+      clearTimeout(state.bannerTimer);
+    }
+    if (kind !== "error") {
+      state.bannerTimer = setTimeout(function () {
+        el.className = "banner";
+      }, 5000);
+    }
+  }
+
+  function hideBanner() {
+    var el = $("banner");
+    if (el.className.indexOf("banner show error") === 0) {
+      return; // 错误提示保留，等待用户看清
+    }
+    el.className = "banner";
+  }
+
+  async function apiFetch(path, options) {
+    var resp = await fetch(API_BASE + path, options || {});
+    var data = null;
+    try {
+      data = await resp.json();
+    } catch (err) {
+      data = null;
+    }
+    if (!resp.ok) {
+      var msg = (data && data.error) ? data.error : ("HTTP " + resp.status);
+      throw new Error(msg);
+    }
+    if (!data) {
+      throw new Error("服务返回内容不是合法 JSON");
+    }
+    return data;
+  }
+
+  function postJSON(path, payload) {
+    return apiFetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  // ---------------- 设置区 ----------------
+
+  function renderScanDirs() {
+    var box = $("scanDirList");
+    if (!state.scanDirs.length) {
+      box.innerHTML = "<div class='dirline empty-line'>尚未选择扫描目录</div>";
+      return;
+    }
+    box.innerHTML = state.scanDirs.map(function (dir, idx) {
+      return "<div class='dirline'><span class='p'>" + esc(dir) + "</span>" +
+        "<button class='small ghost danger' data-dir-idx='" + idx + "'>移除</button></div>";
+    }).join("");
+  }
+
+  function syncOutputMode() {
+    var custom = $("modeCustom").checked;
+    $("btnPickOutput").disabled = !custom;
+    $("outputDir").style.opacity = custom ? "1" : "0.62";
+    $("outputDir").placeholder = custom
+      ? "点击右侧按钮选择文件夹"
+      : "跟随 ISO 所在文件夹，无需设置";
+  }
+
+  function fillConfig(cfg) {
+    if (!cfg) { return; }
+    state.scanDirs = (cfg.scan_dirs || []).slice();
+    renderScanDirs();
+    var mode = cfg.output_mode === "custom" ? "custom" : "source";
+    $("modeSource").checked = mode === "source";
+    $("modeCustom").checked = mode === "custom";
+    $("outputDir").value = cfg.output_dir || "";
+    syncOutputMode();
+    $("deleteSource").checked = !!cfg.delete_source;
+    $("skipExisting").checked = cfg.skip_existing !== false;
+    $("minFree").value = (cfg.min_free_gb === 0 || cfg.min_free_gb) ? cfg.min_free_gb : 5;
+  }
+
+  function collectConfig() {
+    return {
+      scan_dirs: state.scanDirs.slice(),
+      output_mode: $("modeCustom").checked ? "custom" : "source",
+      output_dir: $("outputDir").value.trim(),
+      delete_source: $("deleteSource").checked,
+      skip_existing: $("skipExisting").checked,
+      min_free_gb: Number($("minFree").value || 0)
+    };
+  }
+
+  // ---------------- 目录选择器 ----------------
+
+  function openDirPicker(target, startPath) {
+    state.dirPicker = { target: target, path: startPath || "/", parent: "" };
+    $("dirModalTitle").textContent = (target === "output") ? "选择输出文件夹" : "选择扫描文件夹";
+    $("dirHint").textContent = "";
+    $("dirPath").value = startPath || "/";
+    $("dirModal").className = "modal-mask show";
+    loadDir(startPath || "/");
+  }
+
+  function closeDirPicker() {
+    state.dirPicker = null;
+    $("dirModal").className = "modal-mask";
+  }
+
+  function bindDirItems() {
+    var items = $("dirList").getElementsByClassName("dir-item");
+    for (var i = 0; i < items.length; i += 1) {
+      items[i].addEventListener("click", function () {
+        loadDir(this.getAttribute("data-path"));
+      });
+    }
+  }
+
+  function renderQuick(items) {
+    state.quick = items || [];
+    $("dirQuick").innerHTML = state.quick.map(function (item, idx) {
+      return "<button class='small ghost' data-quick-idx='" + idx + "'>" + esc(item.name) + "</button>";
+    }).join("");
+    var btns = $("dirQuick").getElementsByTagName("button");
+    for (var i = 0; i < btns.length; i += 1) {
+      btns[i].addEventListener("click", function () {
+        var item = (state.quick || [])[Number(this.getAttribute("data-quick-idx"))];
+        if (item) { loadDir(item.path); }
+      });
+    }
+  }
+
+  async function loadDir(path) {
+    var list = $("dirList");
+    list.innerHTML = "<div class='dir-empty'>读取中…</div>";
+    try {
+      var resp = await apiFetch("api/fs/list?path=" + encodeURIComponent(path || "/"));
+      if (!state.dirPicker) { return; }
+      state.dirPicker.path = resp.path || "/";
+      state.dirPicker.parent = resp.parent || "";
+      state.dirPicker.writable = resp.writable !== false;
+      $("dirPath").value = state.dirPicker.path;
+      $("dirUp").disabled = !state.dirPicker.parent;
+      $("dirOk").disabled = !state.dirPicker.writable;
+      $("dirHint").textContent = (state.dirPicker.writable ? "" : "该目录不可写；") +
+        ("本级含 " + (resp.iso_count || 0) + " 个 ISO 文件");
+      renderQuick(resp.quick || []);
+      if (!resp.dirs || !resp.dirs.length) {
+        list.innerHTML = "<div class='dir-empty'>该目录下没有子文件夹</div>";
+        return;
+      }
+      list.innerHTML = resp.dirs.map(function (dir) {
+        return "<div class='dir-item' data-path='" + esc(dir.path) + "'>" +
+          "<span class='ic'>▸</span><span class='nm'>" + esc(dir.name) + "</span></div>";
+      }).join("");
+      bindDirItems();
+    } catch (err) {
+      list.innerHTML = "<div class='dir-empty'>" + esc(err.message) + "</div>";
+    }
+  }
+
+  function confirmDirPick() {
+    var picker = state.dirPicker;
+    if (!picker) { return; }
+    var path = (picker.path || "").trim();
+    if (!path) { return; }
+    if (picker.target === "output") {
+      $("outputDir").value = path;
+      $("modeCustom").checked = true;
+      syncOutputMode();
+    } else if (state.scanDirs.indexOf(path) < 0) {
+      state.scanDirs.push(path);
+      renderScanDirs();
+    } else {
+      showBanner("该文件夹已在扫描列表中", "error");
+      closeDirPicker();
+      return;
+    }
+    state.dirty = true;
+    closeDirPicker();
+    showBanner("已选择：" + path, "success");
+  }
+
+  async function saveConfig() {
+    var cfg = collectConfig();
+    if (cfg.scan_dirs.length === 0) {
+      showBanner("请先点击「选择文件夹」添加至少一个扫描目录", "error");
+      return;
+    }
+    if (cfg.output_mode === "custom") {
+      if (!cfg.output_dir) {
+        showBanner("请选择输出文件夹，或改为「与 ISO 同目录」", "error");
+        return;
+      }
+      if (cfg.output_dir === "/" || cfg.output_dir.length < 2) {
+        showBanner("输出目录不能是根目录，请选择具体文件夹", "error");
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      var resp = await postJSON("api/config", cfg);
+      state.config = resp.config || cfg;
+      state.dirty = false;
+      fillConfig(state.config);
+      showBanner("设置已保存", "success");
+    } catch (err) {
+      showBanner("保存失败：" + err.message, "error");
+    } finally {
+      setBusy(false);
+      await refresh();
+    }
+  }
+
+  // ---------------- 任务操作 ----------------
+
+  function setBusy(busy) {
+    ["btnSave", "btnScan", "btnConvert", "btnStop", "btnReset", "btnClear"].forEach(function (id) {
+      var el = $(id);
+      if (el) { el.disabled = busy; }
+    });
+  }
+
+  function syncButtons() {
+    $("btnScan").disabled = state.running;
+    $("btnConvert").disabled = state.running;
+    $("btnStop").disabled = !state.running;
+  }
+
+  async function doScan() {
+    setBusy(true);
+    try {
+      await postJSON("api/scan");
+      showBanner("已开始扫描，预检进度见下方列表与日志", "success");
+    } catch (err) {
+      showBanner("扫描启动失败：" + err.message, "error");
+    } finally {
+      setBusy(false);
+      await refresh();
+    }
+  }
+
+  async function doConvert() {
+    var pending = state.items.filter(function (it) { return it.status === "pending"; }).length;
+    if (pending === 0) {
+      showBanner("没有待转换的任务，请先扫描 ISO", "error");
+      return;
+    }
+    if ($("deleteSource").checked) {
+      var ok = window.confirm(
+        "当前已勾选「转换成功后删除原 ISO 文件」。\n\n" +
+        "转换成功的原 ISO 文件将被永久删除，不进回收站，操作无法撤销。\n" +
+        "本次将处理 " + pending + " 个待处理任务。\n\n确定继续吗？"
+      );
+      if (!ok) {
+        showBanner("已取消转换", null);
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      await postJSON("api/convert");
+      showBanner("已开始转换，共 " + pending + " 个任务", "success");
+    } catch (err) {
+      showBanner("转换启动失败：" + err.message, "error");
+    } finally {
+      setBusy(false);
+      await refresh();
+    }
+  }
+
+  async function doStop() {
+    setBusy(true);
+    try {
+      await postJSON("api/stop");
+      showBanner("已发送停止请求，当前条目处理完成后退出", null);
+    } catch (err) {
+      showBanner("停止失败：" + err.message, "error");
+    } finally {
+      setBusy(false);
+      await refresh();
+    }
+  }
+
+  async function doReset() {
+    setBusy(true);
+    try {
+      var resp = await postJSON("api/reset-failed");
+      showBanner("已重置 " + (resp.reset || 0) + " 个失败条目", (resp.reset ? "success" : null));
+    } catch (err) {
+      showBanner("重置失败：" + err.message, "error");
+    } finally {
+      setBusy(false);
+      await refresh();
+    }
+  }
+
+  async function doClear() {
+    if (state.running) {
+      var okRunning = window.confirm("任务正在运行，清空列表只会移除已完成/失败/跳过的条目，正在转换的条目会保留。\n\n确定继续吗？");
+      if (!okRunning) { return; }
+    } else if (state.items.length > 0) {
+      var ok = window.confirm("清空任务列表只会移除界面记录，不会删除任何文件。\n\n确定继续吗？");
+      if (!ok) { return; }
+    } else {
+      return;
+    }
+    setBusy(true);
+    try {
+      await postJSON("api/clear");
+      showBanner("任务列表已清空", "success");
+    } catch (err) {
+      showBanner("清空失败：" + err.message, "error");
+    } finally {
+      setBusy(false);
+      await refresh();
+    }
+  }
+
+  // ---------------- 渲染 ----------------
+
+  function renderItems(items) {
+    var tbody = $("tbody");
+    if (!items.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无任务，请先设置扫描目录并点击「扫描 ISO」</td></tr>';
+      $("listHint").textContent = "";
+      return;
+    }
+    var rows = [];
+    for (var i = 0; i < items.length; i += 1) {
+      var it = items[i];
+      var status = it.status || "pending";
+      var dir = it.path ? it.path.substring(0, Math.max(0, it.path.lastIndexOf("/"))) : "";
+      rows.push(
+        "<tr>" +
+          "<td class='num'>" + (i + 1) + "</td>" +
+          "<td class='name'>" + esc(it.name || "-") +
+            "<span class='path'>" + esc(dir) + "</span></td>" +
+          "<td class='num'>" + (it.tracks ? it.tracks : "-") + "</td>" +
+          "<td class='num'>" + fmtSize(it.size) + "</td>" +
+          "<td><span class='st st-" + esc(status) + "'>" + esc(STATUS_TEXT[status] || status) + "</span></td>" +
+          "<td class='num'>" + (it.produced ? (it.produced + " 个 / " + fmtSize(it.produced_bytes)) : "-") + "</td>" +
+          "<td class='msg'>" + esc(it.message || "") + "</td>" +
+        "</tr>"
+      );
+    }
+    tbody.innerHTML = rows.join("");
+    $("listHint").textContent = "共 " + items.length + " 项";
+  }
+
+  function renderProgress(status) {
+    var items = status.items || [];
+    var counts = { pending: 0, running: 0, done: 0, failed: 0, skipped: 0, unsupported: 0 };
+    items.forEach(function (it) {
+      var key = it.status || "pending";
+      if (counts[key] === undefined) { counts[key] = 0; }
+      counts[key] += 1;
+    });
+    var total = items.length;
+    var finished = counts.done + counts.skipped + counts.failed + counts.unsupported;
+    var percent = total > 0 ? Math.round((finished / total) * 100) : 0;
+
+    $("barInner").style.width = percent + "%";
+    var label = total === 0
+      ? "尚未开始"
+      : ("进度 " + percent + "%（已处理 " + finished + " / " + total + "）");
+    if (status.running) {
+      label += " · " + (PHASE_TEXT[status.phase] || status.phase);
+    }
+    $("barLabel").textContent = label;
+
+    $("chips").innerHTML = [
+      ["待处理", counts.pending],
+      ["转换中", counts.running],
+      ["已完成", counts.done],
+      ["已跳过", counts.skipped],
+      ["失败", counts.failed],
+      ["不支持", counts.unsupported]
+    ].map(function (pair) {
+      return "<span class='chip'>" + pair[0] + "<b>" + pair[1] + "</b></span>";
+    }).join("");
+  }
+
+  function renderHeader(status) {
+    $("ver").textContent = "v" + (status.version || "-");
+    var toolEl = $("toolState");
+    if (status.tool_ok) {
+      toolEl.textContent = "已就绪";
+      toolEl.className = "ok";
+      $("toolVer").textContent = status.tool_version ? ("（" + status.tool_version + "）") : "";
+    } else {
+      toolEl.textContent = "未找到 sacd_extract";
+      toolEl.className = "warn";
+      $("toolVer").textContent = "";
+    }
+    var free = status.disk_free_gb;
+    $("freeSpace").textContent = (free === null || free === undefined) ? "未知" : (free + " GB");
+  }
+
+  function appendLogs(lines) {
+    if (!lines || !lines.length) { return; }
+    var pre = $("log");
+    var atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 24;
+    var html = [];
+    for (var i = 0; i < lines.length; i += 1) {
+      var line = lines[i];
+      var cls = "";
+      if (line.indexOf("失败") >= 0 || line.indexOf("异常") >= 0) { cls = " class='ln-err'"; }
+      else if (line.indexOf("完成") >= 0 || line.indexOf("已保存") >= 0) { cls = " class='ln-ok'"; }
+      html.push("<span" + cls + ">" + esc(line) + "</span>");
+    }
+    pre.insertAdjacentHTML("beforeend", html.join("\n") + "\n");
+    // 限制 DOM 行数，避免长时间运行后页面卡顿
+    var spans = pre.getElementsByTagName("span");
+    if (spans.length > LOG_DOM_LIMIT) {
+      var removeCount = spans.length - LOG_DOM_LIMIT;
+      for (var j = 0; j < removeCount; j += 1) {
+        if (spans[0] && spans[0].parentNode) {
+          spans[0].parentNode.removeChild(spans[0]);
+        }
+      }
+    }
+    if (atBottom) {
+      pre.scrollTop = pre.scrollHeight;
+    }
+  }
+
+  async function pullLogs() {
+    var resp = await apiFetch("api/log?offset=" + state.logOffset);
+    if (typeof resp.offset === "number") {
+      state.logOffset = resp.offset;
+    }
+    appendLogs(resp.lines);
+  }
+
+  // ---------------- 轮询 ----------------
+
+  async function refresh() {
+    try {
+      var status = await apiFetch("api/status");
+      state.items = status.items || [];
+      state.running = !!status.running;
+      state.phase = status.phase || "idle";
+      $("conn").textContent = "正常";
+      $("conn").className = "ok";
+      hideBanner();
+
+      renderHeader(status);
+      renderProgress(status);
+      renderItems(state.items);
+      syncButtons();
+
+      // 首次加载或用户未改动表单时，用服务端配置覆盖界面
+      if (!state.cfgLoaded || (!state.dirty && JSON.stringify(state.config) !== JSON.stringify(status.config))) {
+        state.config = status.config;
+        state.cfgLoaded = true;
+        fillConfig(state.config);
+      }
+      await pullLogs();
+    } catch (err) {
+      $("conn").textContent = "断开（" + err.message + "）";
+      $("conn").className = "warn";
+    }
+  }
+
+  async function tick() {
+    if (!document.hidden) {
+      await refresh();
+    }
+    state.pollTimer = setTimeout(tick, POLL_INTERVAL);
+  }
+
+  // ---------------- 事件绑定 ----------------
+
+  function bindEvents() {
+    $("btnSave").addEventListener("click", saveConfig);
+    $("btnScan").addEventListener("click", doScan);
+    $("btnConvert").addEventListener("click", doConvert);
+    $("btnStop").addEventListener("click", doStop);
+    $("btnReset").addEventListener("click", doReset);
+    $("btnClear").addEventListener("click", doClear);
+
+    $("btnLogClear").addEventListener("click", function () {
+      $("log").innerHTML = "";
+    });
+
+    ["deleteSource", "skipExisting", "minFree"].forEach(function (id) {
+      var el = $(id);
+      var markDirty = function () { state.dirty = true; };
+      el.addEventListener("input", markDirty);
+      el.addEventListener("change", markDirty);
+    });
+
+    $("btnAddScan").addEventListener("click", function () {
+      openDirPicker("scan", state.scanDirs[0] || "/");
+    });
+    $("btnPickOutput").addEventListener("click", function () {
+      openDirPicker("output", $("outputDir").value || "/");
+    });
+    $("scanDirList").addEventListener("click", function (ev) {
+      var target = ev.target;
+      if (!target || target.tagName !== "BUTTON") { return; }
+      var idx = Number(target.getAttribute("data-dir-idx"));
+      if (isNaN(idx) || idx < 0 || idx >= state.scanDirs.length) { return; }
+      state.scanDirs.splice(idx, 1);
+      state.dirty = true;
+      renderScanDirs();
+    });
+    $("modeSource").addEventListener("change", function () { state.dirty = true; syncOutputMode(); });
+    $("modeCustom").addEventListener("change", function () { state.dirty = true; syncOutputMode(); });
+
+    $("dirUp").addEventListener("click", function () {
+      if (state.dirPicker && state.dirPicker.parent) { loadDir(state.dirPicker.parent); }
+    });
+    $("dirGo").addEventListener("click", function () { loadDir($("dirPath").value.trim() || "/"); });
+    $("dirPath").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        loadDir($("dirPath").value.trim() || "/");
+      }
+    });
+    $("dirOk").addEventListener("click", confirmDirPick);
+    $("dirCancel").addEventListener("click", closeDirPicker);
+    $("dirModalClose").addEventListener("click", closeDirPicker);
+    $("dirModal").addEventListener("click", function (ev) {
+      if (ev.target && ev.target.id === "dirModal") { closeDirPicker(); }
+    });
+
+    // 切回页面时立即刷新一次，避免等待下一轮轮询
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) {
+        refresh();
+      }
+    });
+  }
+
+  bindEvents();
+  tick();
+})();
+</script>
+</body>
+</html>

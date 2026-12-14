@@ -1,0 +1,8 @@
+{
+  "defaults": {
+    "run-as": "root"
+  },
+  "join-groups": [
+    "disk"
+  ]
+}
