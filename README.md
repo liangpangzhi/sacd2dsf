@@ -1,4 +1,4 @@
-﻿# sacd2dsf
+# sacd2dsf
 
 飞牛 fnOS 第三方应用：批量扫描指定目录下的 **SACD ISO** 镜像，调用 `sacd_extract` 转换为 **DSF** 分轨文件，可选在转换成功后自动删除源 ISO。
 
