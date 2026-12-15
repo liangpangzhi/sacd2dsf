@@ -9,6 +9,7 @@
 | GET | `/api/status` | 服务状态、配置、任务列表、工具与磁盘信息 |
 | GET | `/api/log?offset=0` | 增量读取运行日志 |
 | GET | `/api/fs/list?path=/vol1/1000` | 浏览服务端目录（供 UI 目录选择器使用） |
+| GET | `/api/fs/entries?path=/vol1/1000&focus=a.iso` | 列出目录下的子目录与文件，并标记需定位的文件（供「打开镜像所在文件夹」使用） |
 | POST | `/api/config` | 更新配置（部分字段） |
 | POST | `/api/scan` | 开始扫描 |
 | POST | `/api/convert` | 开始转换 |
@@ -48,13 +49,21 @@
   ],
   "tool_ok": true,
   "tool_version": "0.3.9.3-107-g01c90dd",
-  "disk_free_gb": 8312.4
+  "disk_free_gb": 8312.4,
+  "scanned": true,
+  "pending_count": 3,
+  "can_convert": true,
+  "convert_hint": ""
 }
 ```
 
 - `phase`：`idle` / `scanning` / `converting` / `stopping` 等运行阶段
-- `items[].status`：`pending` / `running` / `done` / `failed` / `skipped`
+- `items[].status`：`pending` / `running` / `done` / `failed` / `skipped` / `unsupported`
 - `tool_ok`：是否找到可执行的 `sacd_extract`
+- `scanned`：是否已扫描且扫描结果与当前配置一致（配置改动后自动置 `false`，需重新扫描）
+- `pending_count`：当前待转换条目数
+- `can_convert`：转换前置条件是否满足（未运行、已扫描、有 `pending` 条目、工具就绪）
+- `convert_hint`：不可转换时的中文原因，供 UI 显示在按钮旁
 
 ## GET /api/log?offset=N
 
@@ -86,6 +95,43 @@
 
 - 目录不存在 → `404`；无权限 → `403`
 - `quick` 为常用快捷入口（用户主目录、已配置的扫描目录等）
+
+## GET /api/fs/entries?path=<绝对路径>&focus=<文件名>
+
+列出目录下的子目录与文件，供界面「打开失败镜像所在文件夹」使用。`focus` 为可选参数，传入文件名（不含路径）后，同名文件会被标记 `focus: true`，前端据此高亮并滚动定位。
+
+```json
+{
+  "ok": true,
+  "path": "/vol1/1000/music/album",
+  "parent": "/vol1/1000/music",
+  "dirs": [
+    { "name": "cd2", "path": "/vol1/1000/music/album/cd2", "dir": true }
+  ],
+  "files": [
+    {
+      "name": "disc.iso",
+      "path": "/vol1/1000/music/album/disc.iso",
+      "dir": false,
+      "size": 7459213312,
+      "mtime": 1765750800.0,
+      "iso": true,
+      "focus": true
+    }
+  ],
+  "focus": "disc.iso",
+  "focus_found": true,
+  "truncated": false,
+  "writable": true
+}
+```
+
+- `files[].iso`：文件名是否以 `.iso` 结尾；`files[].focus`：是否为 `focus` 指定文件
+- `files[].size` / `mtime`：文件字节数与修改时间（秒级浮点）
+- `focus_found`：`focus` 指定的文件是否存在于该目录
+- `truncated`：文件数超过单次上限（2000）时为 `true`，此时仍会保证 `focus` 目标文件出现在 `files` 中
+- `writable`：当前用户对该目录是否有写权限
+- 目录不存在 → `404`；无权限 → `403`；其他读取失败 → `500`
 
 ## POST /api/config
 

@@ -118,6 +118,18 @@ handler_cls = mod.RequestHandler
 check("静态目录配置存在", os.path.isdir(os.path.join(ROOT, "app", "ui")))
 check("index.html 无外链", "http://" not in open(os.path.join(ROOT, "app", "www", "index.html"), encoding="utf-8").read().replace("http://schemas", ""))
 
+print("== 6. 启动不自动扫描 ==")
+html_text = open(os.path.join(ROOT, "app", "www", "index.html"), encoding="utf-8").read()
+py_text = open(PY_PATH, encoding="utf-8").read()
+check("前端仅按钮触发扫描（api/scan 唯一调用）", html_text.count('"api/scan"') == 1,
+      "计数=%d" % html_text.count('"api/scan"'))
+check("前端无页面加载即扫描（doScan 仅函数定义 1 处）", html_text.count("doScan()") == 1,
+      "计数=%d" % html_text.count("doScan()"))
+check("前端按钮绑定 doScan", 'addEventListener("click", doScan)' in html_text)
+check("后端仅 /api/scan 路由产生扫描线程", py_text.count('target=self._scan_worker') == 1
+      and py_text.count('"/api/scan"') == 1)
+check("启动流程声明不自动扫描", "启动阶段不自动扫描" in py_text)
+
 print("")
 if failures:
     print("失败项 %d：%s" % (len(failures), failures))

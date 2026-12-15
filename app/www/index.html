@@ -168,13 +168,20 @@
     transition: background 0.15s, border-color 0.15s, opacity 0.15s;
   }
   button:hover:not(:disabled) { background: #2b3240; border-color: #39414f; }
-  button:disabled { opacity: 0.42; cursor: not-allowed; }
+  button:disabled { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.85); }
   button.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
   button.primary:hover:not(:disabled) { background: #5c98ff; border-color: #5c98ff; }
+  button.success { background: var(--green); border-color: var(--green); color: #06231a; font-weight: 600; }
+  button.success:hover:not(:disabled) { background: #45d69a; border-color: #45d69a; }
+  button.stop { background: var(--red); border-color: var(--red); color: #2c0b12; font-weight: 600; }
+  button.stop:hover:not(:disabled) { background: #ff7a92; border-color: #ff7a92; }
   button.danger { color: #ffd3da; border-color: rgba(242, 99, 123, 0.5); background: rgba(242, 99, 123, 0.14); }
   button.danger:hover:not(:disabled) { background: rgba(242, 99, 123, 0.24); }
   button.ghost { background: transparent; }
   button.small { padding: 5px 11px; font-size: 12px; }
+  button:disabled:hover { background: var(--bg-elev); border-color: var(--line); }
+  button.success:disabled:hover { background: var(--green); border-color: var(--green); }
+  button.stop:disabled:hover { background: var(--red); border-color: var(--red); }
 
   .progress-wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .bar {
@@ -238,6 +245,27 @@
   .st-skipped { color: #ffe0b8; background: rgba(240, 166, 60, 0.16); border-color: rgba(240, 166, 60, 0.42); }
   .st-unsupported { color: #e2d5ff; background: rgba(167, 123, 243, 0.16); border-color: rgba(167, 123, 243, 0.42); }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+  /* 任意任务都可点击：在文件管理窗口中打开该 ISO 所在文件夹并定位 */
+  .st-open {
+    font-family: inherit;
+    padding: 1px 9px;
+    line-height: inherit;
+    cursor: pointer;
+  }
+  .st-open .op {
+    margin-left: 6px;
+    padding-left: 6px;
+    border-left: 1px solid currentColor;
+    opacity: 0.8;
+    font-size: 11px;
+  }
+  .st-open:hover { filter: brightness(1.3); }
+  tr.row-failed td.name .path { color: #c98a95; }
+  tr.row-failed:hover { background: rgba(242, 99, 123, 0.07); }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover { background: rgba(76, 141, 255, 0.08); }
+  tr.row-failed.clickable:hover { background: rgba(242, 99, 123, 0.1); }
 
   .empty { padding: 26px 12px; text-align: center; color: var(--text-mute); font-size: 13px; }
 
@@ -307,6 +335,40 @@
   .dir-item .nm { flex: 1 1 auto; word-break: break-all; }
   .dir-empty { padding: 26px 12px; text-align: center; color: var(--text-mute); font-size: 13px; }
   .modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+
+  .file-list {
+    margin-top: 10px; flex: 1 1 auto; overflow: auto; min-height: 220px; max-height: 52vh;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft);
+  }
+  .file-item {
+    display: flex; align-items: center; gap: 8px; padding: 7px 12px;
+    border-bottom: 1px solid rgba(43, 49, 61, 0.7); font-size: 13px;
+  }
+  .file-item:last-child { border-bottom: none; }
+  .file-item .ic { flex: none; width: 16px; text-align: center; color: var(--text-mute); }
+  .file-item .nm { flex: 1 1 auto; word-break: break-all; }
+  .file-item .sz { flex: none; color: var(--text-mute); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .file-item.is-dir { cursor: pointer; }
+  .file-item.is-dir:hover { background: rgba(76, 141, 255, 0.09); }
+  .file-item.is-dir .ic { color: var(--orange); }
+  .file-item.is-focus {
+    background: rgba(53, 196, 138, 0.16);
+    box-shadow: inset 3px 0 0 var(--green);
+  }
+  .file-item.is-focus .nm { color: #b8f0d8; font-weight: 600; }
+  .file-item.is-iso .ic { color: var(--accent); }
+  .file-item .tag { flex: none; font-size: 11px; color: var(--accent); }
+
+  /* 文件管理窗口：点击任务行后全屏铺开 */
+  .modal-mask.file-manager .modal {
+    width: min(1240px, 98%); max-width: none;
+    height: min(880px, 94vh); max-height: min(880px, 94vh);
+  }
+  .modal-mask.file-manager .file-list { max-height: none; min-height: 0; }
+  .fm-crumb {
+    margin-top: 8px; font-size: 12px; color: var(--text-mute); word-break: break-all;
+    font-family: ui-monospace, Consolas, monospace;
+  }
 
   footer.foot { color: var(--text-mute); font-size: 12px; text-align: center; margin-top: 20px; }
 </style>
@@ -395,14 +457,15 @@
   </section>
 
   <section class="card">
-    <h2>任务操作</h2>
+    <h2>任务操作 <span class="hint">应用启动与刷新页面均不会自动扫描，需点击「扫描 ISO」手动开始；扫描完成后才能开始转换</span></h2>
     <div class="toolbar">
-      <button id="btnScan">扫描 ISO</button>
-      <button class="primary" id="btnConvert">开始转换</button>
-      <button class="danger" id="btnStop">停止任务</button>
+      <button class="success" id="btnScan" title="手动扫描：点击后开始扫描扫描目录下的 ISO 文件">扫描 ISO</button>
+      <button class="primary" id="btnConvert" disabled title="请先扫描 ISO">开始转换</button>
+      <button class="stop" id="btnStop" title="停止当前转换队列">停止任务</button>
       <button class="ghost" id="btnReset">重置失败项</button>
       <button class="ghost danger" id="btnClear">清空列表</button>
     </div>
+    <div class="note" id="convertHint" style="margin-top:8px;"></div>
 
     <div class="progress-wrap" style="margin-top:16px;">
       <div class="bar"><i id="barInner"></i></div>
@@ -413,6 +476,7 @@
 
   <section class="card">
     <h2>任务列表 <span class="hint" id="listHint"></span></h2>
+    <div class="note" style="margin-bottom:8px;">状态为「失败」的条目可点击状态标签，在应用内打开该 ISO 所在文件夹并定位文件。</div>
     <div class="table-scroll">
       <table>
         <thead>
@@ -464,6 +528,33 @@
     </div>
   </div>
 
+  <div class="modal-mask file-manager" id="fileModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="fileModalTitle">文件管理</h3>
+        <div class="toolbar">
+          <button class="small ghost" id="fileCopyPath">复制路径</button>
+          <button class="small ghost" id="fileModalClose">关闭</button>
+        </div>
+      </div>
+      <div class="fm-crumb" id="fileCrumb"></div>
+      <div class="modal-bar">
+        <button class="small" id="fileUp">上一级</button>
+        <input type="text" id="filePath" spellcheck="false" placeholder="/">
+        <button class="small" id="fileGo">转到</button>
+        <button class="small" id="fileRefresh">刷新</button>
+      </div>
+      <div class="file-list" id="fileList"></div>
+      <div class="modal-foot">
+        <span class="note" style="margin:0;" id="fileHint"></span>
+        <div class="toolbar">
+          <button class="small success" id="fileLocate">重新定位</button>
+          <button id="fileCancel">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <footer class="foot">sacd2dsf · 内置 sacd_extract · 仅在本机运行，不对外暴露端口</footer>
 </div>
 
@@ -484,9 +575,14 @@
     config: null,
     scanDirs: [],
     dirPicker: null,
+    fileBrowser: null,
     quick: [],
     running: false,
     phase: "idle",
+    scanned: false,
+    canConvert: false,
+    convertHint: "",
+    pendingCount: 0,
     logOffset: 0,
     cfgLoaded: false,
     dirty: false,
@@ -590,12 +686,14 @@
     var box = $("scanDirList");
     if (!state.scanDirs.length) {
       box.innerHTML = "<div class='dirline empty-line'>尚未选择扫描目录</div>";
-      return;
+    } else {
+      box.innerHTML = state.scanDirs.map(function (dir, idx) {
+        return "<div class='dirline'><span class='p'>" + esc(dir) + "</span>" +
+          "<button class='small ghost danger' data-dir-idx='" + idx + "'>移除</button></div>";
+      }).join("");
     }
-    box.innerHTML = state.scanDirs.map(function (dir, idx) {
-      return "<div class='dirline'><span class='p'>" + esc(dir) + "</span>" +
-        "<button class='small ghost danger' data-dir-idx='" + idx + "'>移除</button></div>";
-    }).join("");
+    // 扫描目录变化会影响扫描结果，需同步刷新转换按钮可用状态
+    syncButtons();
   }
 
   function syncOutputMode() {
@@ -605,6 +703,7 @@
     $("outputDir").placeholder = custom
       ? "点击右侧按钮选择文件夹"
       : "跟随 ISO 所在文件夹，无需设置";
+    syncButtons();
   }
 
   function fillConfig(cfg) {
@@ -722,6 +821,162 @@
     showBanner("已选择：" + path, "success");
   }
 
+  // ---------------- 文件管理窗口 ----------------
+
+  function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text);
+        showBanner("已复制：" + text, "success");
+        return;
+      }
+    } catch (err) { /* 回退到 execCommand */ }
+    var box = document.createElement("textarea");
+    box.value = text;
+    document.body.appendChild(box);
+    box.select();
+    try { document.execCommand("copy"); showBanner("已复制：" + text, "success"); }
+    catch (err2) { showBanner("复制失败，请手动选中路径", "error"); }
+    document.body.removeChild(box);
+  }
+
+  // 打开某个文件所在目录（文件管理窗口），并定位（高亮）该文件
+  function openImageFolder(filePath) {
+    var full = String(filePath || "");
+    var idx = full.lastIndexOf("/");
+    var dir = idx > 0 ? full.substring(0, idx) : "/";
+    var name = idx >= 0 ? full.substring(idx + 1) : full;
+    if (!name) {
+      showBanner("该任务没有可定位的 ISO 路径", "error");
+      return;
+    }
+    state.fileBrowser = { path: dir, parent: "", focus: name };
+    $("fileModalTitle").textContent = "文件管理";
+    $("fileCrumb").textContent = "目标镜像：" + name;
+    $("fileHint").textContent = "";
+    $("fileList").innerHTML = "<div class='dir-empty'>读取中…</div>";
+    $("fileModal").className = "modal-mask file-manager show";
+    loadFileDir(dir, name);
+  }
+
+  function closeFileBrowser() {
+    state.fileBrowser = null;
+    $("fileModal").className = "modal-mask file-manager";
+  }
+
+  function renderFileList(resp) {
+    var box = $("fileList");
+    var dirs = resp.dirs || [];
+    var files = resp.files || [];
+    if (!dirs.length && !files.length) {
+      box.innerHTML = "<div class='dir-empty'>该文件夹为空</div>";
+      return;
+    }
+    var html = [];
+    dirs.forEach(function (dir) {
+      html.push("<div class='file-item is-dir' data-file-path='" + esc(dir.path) + "'>" +
+        "<span class='ic'>▸</span><span class='nm'>" + esc(dir.name) + "</span>" +
+        "<span class='sz'>文件夹</span></div>");
+    });
+    files.forEach(function (file) {
+      var isFocus = !!file.focus;
+      var isIso = String(file.name || "").toLowerCase().slice(-4) === ".iso";
+      html.push("<div class='file-item" + (isFocus ? " is-focus" : "") + (isIso ? " is-iso" : "") + "'>" +
+        "<span class='ic'>" + (isFocus ? "★" : "·") + "</span>" +
+        "<span class='nm'>" + esc(file.name) + "</span>" +
+        "<span class='tag'>" + (isIso ? "ISO" : "") + "</span>" +
+        "<span class='sz'>" + fmtSize(file.size) + "</span></div>");
+    });
+    box.innerHTML = html.join("");
+    var items = box.getElementsByClassName("is-dir");
+    for (var i = 0; i < items.length; i += 1) {
+      items[i].addEventListener("click", function () {
+        loadFileDir(this.getAttribute("data-file-path"), "");
+      });
+    }
+    var focused = box.getElementsByClassName("is-focus");
+    if (focused && focused.length) {
+      focused[0].scrollIntoView({ block: "center" });
+    }
+  }
+
+  async function loadFileDir(path, focus) {
+    var browser = state.fileBrowser;
+    if (!browser) { return; }
+    browser.focus = focus || "";
+    var url = "api/fs/entries?path=" + encodeURIComponent(path || "/");
+    if (focus) {
+      url += "&focus=" + encodeURIComponent(focus);
+    }
+    try {
+      var resp = await apiFetch(url);
+      if (!state.fileBrowser) { return; }
+      browser.path = resp.path || "/";
+      browser.parent = resp.parent || "";
+      $("filePath").value = browser.path;
+      $("fileUp").disabled = !browser.parent;
+      $("fileCrumb").textContent = "当前目录：" + browser.path +
+        (browser.focus ? "　目标：" + browser.focus : "");
+      renderFileList(resp);
+      var isoCount = (resp.files || []).filter(function (f) {
+        return String(f.name || "").toLowerCase().slice(-4) === ".iso";
+      }).length;
+      $("fileHint").textContent = "目录内共 " + (resp.files || []).length + " 个文件（含 " +
+        isoCount + " 个 ISO）" +
+        (resp.truncated ? "，文件过多仅显示前 " + (resp.files || []).length + " 个" : "") +
+        (focus ? (resp.focus_found ? "；已定位目标镜像" : "；当前目录未找到目标镜像") : "");
+    } catch (err) {
+      $("fileList").innerHTML = "<div class='dir-empty'>" + esc(err.message) + "</div>";
+      $("fileHint").textContent = "";
+    }
+  }
+
+  function locateFocusedFile() {
+    var browser = state.fileBrowser;
+    if (!browser) { return; }
+    if (!browser.focus) {
+      $("fileHint").textContent = "请先点击任务行右侧的「打开」";
+      return;
+    }
+    loadFileDir(browser.path, browser.focus);
+  }
+
+  function bindFileModal() {
+    $("fileUp").addEventListener("click", function () {
+      if (state.fileBrowser && state.fileBrowser.parent) {
+        loadFileDir(state.fileBrowser.parent, "");
+      }
+    });
+    $("fileGo").addEventListener("click", function () {
+      loadFileDir($("filePath").value.trim() || "/", "");
+    });
+    $("filePath").addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        loadFileDir($("filePath").value.trim() || "/", "");
+      }
+    });
+    $("fileLocate").addEventListener("click", locateFocusedFile);
+    $("fileRefresh").addEventListener("click", function () {
+      if (state.fileBrowser) {
+        loadFileDir(state.fileBrowser.path, state.fileBrowser.focus);
+      }
+    });
+    $("fileCopyPath").addEventListener("click", function () {
+      var text = state.fileBrowser ? state.fileBrowser.path : "";
+      if (!text) {
+        showBanner("当前没有可复制的路径", "error");
+        return;
+      }
+      copyText(text);
+    });
+    $("fileCancel").addEventListener("click", closeFileBrowser);
+    $("fileModalClose").addEventListener("click", closeFileBrowser);
+    $("fileModal").addEventListener("click", function (ev) {
+      if (ev.target && ev.target.id === "fileModal") { closeFileBrowser(); }
+    });
+  }
+
   async function saveConfig() {
     var cfg = collectConfig();
     if (cfg.scan_dirs.length === 0) {
@@ -760,12 +1015,46 @@
       var el = $(id);
       if (el) { el.disabled = busy; }
     });
+    if (!busy) {
+      // 撤销忙碌态后立即按扫描状态重新校正，避免转换按钮被错误放开
+      syncButtons();
+    }
+  }
+
+  // 扫描相关设置（扫描目录 / 输出模式 / 输出目录）是否与已保存配置不一致
+  function scanConfigChanged() {
+    var cfg = state.config || {};
+    if (!state.cfgLoaded) { return false; }
+    var mode = $("modeCustom").checked ? "custom" : "source";
+    var savedMode = cfg.output_mode === "custom" ? "custom" : "source";
+    if (mode !== savedMode) { return true; }
+    if (($("outputDir").value || "").trim() !== (cfg.output_dir || "")) { return true; }
+    var dirs = state.scanDirs || [];
+    var saved = cfg.scan_dirs || [];
+    if (dirs.length !== saved.length) { return true; }
+    for (var i = 0; i < dirs.length; i += 1) {
+      if (dirs[i] !== saved[i]) { return true; }
+    }
+    return false;
   }
 
   function syncButtons() {
-    $("btnScan").disabled = state.running;
-    $("btnConvert").disabled = state.running;
+    var scanning = state.phase === "scanning";
+    var canConvert = !!state.canConvert && !state.running && !scanConfigChanged();
+    var hint = state.convertHint || "";
+
+    $("btnScan").disabled = state.running || scanning;
+    $("btnScan").title = state.running
+      ? "任务运行中，暂时无法扫描"
+      : (scanning ? "正在扫描，请稍候" : "手动扫描：点击后开始扫描扫描目录下的 ISO 文件");
+
+    $("btnConvert").disabled = !canConvert;
+    if (scanConfigChanged()) {
+      hint = "扫描相关设置已修改，请先点击「保存设置」并重新扫描后再转换";
+    }
+    $("btnConvert").title = canConvert ? "开始转换待处理任务" : (hint || "请先扫描 ISO");
     $("btnStop").disabled = !state.running;
+    $("convertHint").textContent = (!canConvert && hint) ? hint : "";
   }
 
   async function doScan() {
@@ -782,6 +1071,18 @@
   }
 
   async function doConvert() {
+    if (scanConfigChanged()) {
+      showBanner("扫描相关设置已修改，请先点击「保存设置」并重新扫描后再转换", "error");
+      return;
+    }
+    if (!state.scanned) {
+      showBanner("请先点击「扫描 ISO」，扫描完成后才能开始转换", "error");
+      return;
+    }
+    if (!state.canConvert) {
+      showBanner(state.convertHint || "当前不满足转换条件", "error");
+      return;
+    }
     var pending = state.items.filter(function (it) { return it.status === "pending"; }).length;
     if (pending === 0) {
       showBanner("没有待转换的任务，请先扫描 ISO", "error");
@@ -863,7 +1164,7 @@
   function renderItems(items) {
     var tbody = $("tbody");
     if (!items.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无任务，请先设置扫描目录并点击「扫描 ISO」</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无任务。应用不会自动扫描，请设置扫描目录后点击「扫描 ISO」开始扫描</td></tr>';
       $("listHint").textContent = "";
       return;
     }
@@ -872,21 +1173,29 @@
       var it = items[i];
       var status = it.status || "pending";
       var dir = it.path ? it.path.substring(0, Math.max(0, it.path.lastIndexOf("/"))) : "";
+      var badge = "<span class='st st-" + esc(status) + "'>" + esc(STATUS_TEXT[status] || status) + "</span>";
+      if (it.path) {
+        // 任意条目：点击状态标签或整行，弹出文件管理窗口并定位该 ISO
+        badge = "<button type='button' class='st st-" + esc(status) + " st-open' data-open-image='" +
+          esc(it.path) + "' title='在文件管理窗口中打开该 ISO 所在文件夹'>" +
+          esc(STATUS_TEXT[status] || status) + "<span class='op'>打开</span></button>";
+      }
+      var rowClass = status === "failed" ? "row-failed clickable" : "clickable";
       rows.push(
-        "<tr>" +
+        "<tr" + (it.path ? " class='" + rowClass + "' data-open-image='" + esc(it.path) + "'" : "") + ">" +
           "<td class='num'>" + (i + 1) + "</td>" +
           "<td class='name'>" + esc(it.name || "-") +
             "<span class='path'>" + esc(dir) + "</span></td>" +
           "<td class='num'>" + (it.tracks ? it.tracks : "-") + "</td>" +
           "<td class='num'>" + fmtSize(it.size) + "</td>" +
-          "<td><span class='st st-" + esc(status) + "'>" + esc(STATUS_TEXT[status] || status) + "</span></td>" +
+          "<td>" + badge + "</td>" +
           "<td class='num'>" + (it.produced ? (it.produced + " 个 / " + fmtSize(it.produced_bytes)) : "-") + "</td>" +
           "<td class='msg'>" + esc(it.message || "") + "</td>" +
         "</tr>"
       );
     }
     tbody.innerHTML = rows.join("");
-    $("listHint").textContent = "共 " + items.length + " 项";
+    $("listHint").textContent = "共 " + items.length + " 项 · 点击任意一行可在文件管理窗口中打开该 ISO 所在文件夹";
   }
 
   function renderProgress(status) {
@@ -982,6 +1291,10 @@
       state.items = status.items || [];
       state.running = !!status.running;
       state.phase = status.phase || "idle";
+      state.scanned = !!status.scanned;
+      state.canConvert = !!status.can_convert;
+      state.convertHint = status.convert_hint || "";
+      state.pendingCount = Number(status.pending_count || 0);
       $("conn").textContent = "正常";
       $("conn").className = "ok";
       hideBanner();
@@ -989,7 +1302,6 @@
       renderHeader(status);
       renderProgress(status);
       renderItems(state.items);
-      syncButtons();
 
       // 首次加载或用户未改动表单时，用服务端配置覆盖界面
       if (!state.cfgLoaded || (!state.dirty && JSON.stringify(state.config) !== JSON.stringify(status.config))) {
@@ -997,6 +1309,8 @@
         state.cfgLoaded = true;
         fillConfig(state.config);
       }
+      // 配置回填后再校正按钮状态，避免首屏把未初始化的表单误判为"设置已变更"
+      syncButtons();
       await pullLogs();
     } catch (err) {
       $("conn").textContent = "断开（" + err.message + "）";
@@ -1024,6 +1338,19 @@
     $("btnLogClear").addEventListener("click", function () {
       $("log").innerHTML = "";
     });
+
+    // 任务列表事件委托：点击任意任务行或状态标签 → 在文件管理窗口中打开该 ISO 所在文件夹
+    $("tbody").addEventListener("click", function (ev) {
+      var node = ev.target;
+      while (node && node !== this && !(node.getAttribute && node.getAttribute("data-open-image"))) {
+        node = node.parentNode;
+      }
+      if (!node || node === this) { return; }
+      var path = node.getAttribute("data-open-image");
+      if (path) { openImageFolder(path); }
+    });
+
+    bindFileModal();
 
     ["deleteSource", "skipExisting", "minFree"].forEach(function (id) {
       var el = $(id);
